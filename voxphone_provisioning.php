@@ -16,8 +16,8 @@
 		exit;
 	}
 
-//define global variable(s)
-	global $database;
+//get the database connection (re-uses the existing singleton if require.php already connected one)
+	$database = database::new();
 
 //get the domain and user UUIDs
 	$domain_uuid = $_SESSION['domain_uuid'] ?? '';
