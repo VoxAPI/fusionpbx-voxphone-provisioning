@@ -121,7 +121,10 @@
 		$sql .= "and (extension like :search or effective_caller_id_name like :search) ";
 		$parameters['search'] = '%' . $search . '%';
 	}
-	$sql .= "order by extension::int asc ";
+	//extension is a text column and may be non-numeric; casting it straight to int
+	//(order by extension::int) throws and breaks the whole list. Sort numeric
+	//extensions numerically, then any non-numeric ones alphabetically after.
+	$sql .= "order by (case when extension ~ '^[0-9]+\$' then extension::int else null end) asc nulls last, extension asc ";
 	$extensions = $database->select($sql, $parameters, 'all');
 	unset($parameters);
 
