@@ -42,4 +42,16 @@ $text['message-not_configured']['pt-br'] = "Este domínio ainda não está confi
 $text['message-generic_error']['en-us'] = "Could not generate a pairing code. Please try again in a moment.";
 $text['message-generic_error']['pt-br'] = "Não foi possível gerar o código de pareamento. Tente novamente em instantes.";
 
+$text['button-generate_key']['en-us'] = "Generate API key for this domain";
+$text['button-generate_key']['pt-br'] = "Gerar API key para este domínio";
+
+$text['message-generate_key_prompt']['en-us'] = "No fusion-api key is set for this domain yet. Generate one scoped to this domain only (role: supervisor) and save it automatically.";
+$text['message-generate_key_prompt']['pt-br'] = "Ainda não há uma API key do fusion-api configurada para este domínio. Gere uma com escopo restrito a este domínio (role: supervisor) e salve automaticamente.";
+
+$text['message-key_generated']['en-us'] = "API key generated and saved for this domain.";
+$text['message-key_generated']['pt-br'] = "API key gerada e salva para este domínio.";
+
+$text['message-master_key_not_configured']['en-us'] = "The platform master key is not set up on this server (resources/config.php). Ask whoever administers this FusionPBX server to configure it — see README.md.";
+$text['message-master_key_not_configured']['pt-br'] = "A master key da plataforma não está configurada neste servidor (resources/config.php). Peça a quem administra este FusionPBX para configurá-la — ver README.md.";
+
 ?>

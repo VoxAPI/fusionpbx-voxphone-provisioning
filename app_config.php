@@ -35,5 +35,11 @@
 		$apps[$x]['permissions'][$y]['menu']['uuid'] = "47f78761-9784-41f9-81b4-2369d83feddb";
 		$apps[$x]['permissions'][$y]['groups'][] = "superadmin";
 		$apps[$x]['permissions'][$y]['groups'][] = "admin";
+		$y++;
+		// Separate from pairing_token_add on purpose: this permission lets a user mint a new
+		// fusion-api domain key using the platform master key (resources/config.php).
+		// Keep it restricted to superadmin only -- regular support staff should never see this button.
+		$apps[$x]['permissions'][$y]['name'] = "voxphone_provisioning_key_generate";
+		$apps[$x]['permissions'][$y]['groups'][] = "superadmin";
 
 ?>

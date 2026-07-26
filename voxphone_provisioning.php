@@ -72,6 +72,44 @@
 		}
 	}
 
+//validate the token and handle the "generate domain API key" action (superadmin only)
+	$key_error = null;
+	$key_generated = false;
+	if ($_SERVER['REQUEST_METHOD'] == 'POST' && !empty($_POST['generate_domain_key'])) {
+		if (!permission_exists('voxphone_provisioning_key_generate')) {
+			echo "access denied";
+			exit;
+		}
+		$token = new token;
+		if (!$token->validate($_SERVER['PHP_SELF'])) {
+			message::add($text['message-invalid_token'] ?? 'Invalid token', 'negative');
+		}
+		else {
+			$client = new voxphone_provisioning(['fusion_api_base_url' => $fusion_api_base_url]);
+			$result = $client->issue_domain_api_key($domain_uuid, "voxphone_provisioning:" . $domain_uuid);
+			if ($result['success']) {
+				//find the existing domain setting row, if any, so we update it instead of duplicating it
+				$sql = "select domain_setting_uuid from v_domain_settings ";
+				$sql .= "where domain_uuid = :domain_uuid and domain_setting_category = 'voxphone_provisioning' ";
+				$sql .= "and domain_setting_subcategory = 'fusion_api_key' ";
+				$parameters['domain_uuid'] = $domain_uuid;
+				$existing = $database->select($sql, $parameters, 'column');
+				unset($parameters);
+
+				$settings->set('domain', $existing ?: '', 'voxphone_provisioning', 'fusion_api_key', $result['data']['api_key'], 'text', true);
+				$fusion_api_key = $result['data']['api_key'];
+				$is_configured = !empty($fusion_api_base_url) && !empty($fusion_api_key);
+				$key_generated = true;
+			}
+			elseif ($result['error'] === 'master_key_not_configured') {
+				$key_error = $text['message-master_key_not_configured'];
+			}
+			else {
+				$key_error = $text['message-generic_error'];
+			}
+		}
+	}
+
 //get the search term
 	$search = trim($_GET['search'] ?? '');
 
@@ -110,6 +148,25 @@
 
 	if (!$is_configured) {
 		echo "<div class='card' style='padding: 15px;'>" . $text['message-not_configured'] . "</div>\n";
+	}
+
+	if (permission_exists('voxphone_provisioning_key_generate')) {
+		if ($key_generated) {
+			echo "<div class='card' style='padding: 15px; border-left: 4px solid #27ae60;'>" . $text['message-key_generated'] . "</div>\n";
+		}
+		if ($key_error !== null) {
+			echo "<div class='card' style='padding: 15px; border-left: 4px solid #c0392b;'>" . escape($key_error) . "</div>\n";
+		}
+		if (empty($fusion_api_key)) {
+			echo "<div class='card' style='padding: 15px;'>\n";
+			echo "	<form method='post' class='inline'>\n";
+			echo "		<input type='hidden' name='generate_domain_key' value='1'>\n";
+			echo "		<input type='hidden' name='" . $list_token['name'] . "' value='" . $list_token['hash'] . "'>\n";
+			echo "		" . $text['message-generate_key_prompt'] . "<br><br>\n";
+			echo button::create(['type' => 'submit', 'label' => $text['button-generate_key'], 'icon' => $settings->get('theme', 'button_icon_add')]);
+			echo "	</form>\n";
+			echo "</div>\n";
+		}
 	}
 
 	if ($pairing_error !== null) {

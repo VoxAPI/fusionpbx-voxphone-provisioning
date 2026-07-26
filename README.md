@@ -29,19 +29,36 @@ O script copia os arquivos para `app/voxphone_provisioning/`, detecta o usuário
 ### Manual
 
 1. Copie esta pasta para `app/voxphone_provisioning/` na instalação do FusionPBX.
-2. No FusionPBX, vá em **Advanced -> Upgrade** para que o app seja registrado — isso cria o menu, a permissão `voxphone_provisioning_pairing_token_add` e os dois Default Settings da categoria `voxphone_provisioning`.
-3. Atribua a permissão `voxphone_provisioning_pairing_token_add` aos grupos que devem poder gerar códigos (por padrão: `admin`, `superadmin`).
+2. No FusionPBX, vá em **Advanced -> Upgrade** para que o app seja registrado — isso cria o menu, as permissões `voxphone_provisioning_pairing_token_add`/`voxphone_provisioning_key_generate` e os dois Default Settings da categoria `voxphone_provisioning`.
+3. Atribua `voxphone_provisioning_pairing_token_add` aos grupos que devem poder gerar códigos de pareamento (por padrão: `admin`, `superadmin`). `voxphone_provisioning_key_generate` (botão "Gerar API key") já vem restrito a `superadmin` — não amplie sem necessidade (ver [Segurança](#segurança)).
 
 ## Configuração (por domínio)
 
-Este app **não tem tela própria de configuração** — ele reaproveita o mecanismo nativo de Default/Domain Settings do FusionPBX. Para cada domínio (tenant) que deve usar o VoxPhone:
+Este app reaproveita o mecanismo nativo de Default/Domain Settings do FusionPBX. O `fusion_api_base_url` já vem com um valor padrão (`https://api.voxapi.com.br`, definido em `app_config.php`) — não precisa configurar isso por domínio. Falta só a `fusion_api_key`, que é obrigatoriamente uma por domínio (nunca compartilhada — ver [Segurança](#segurança)).
 
-1. Crie no fusion-api uma API key com `domain_uuid` desse domínio e role `supervisor` (ou `master` com domínio) — plataforma master key sem domínio recebe `403` do endpoint de pareamento.
-2. No FusionPBX, em **Advanced -> Domain Settings** (para o domínio específico, não no Default global), defina:
-   - Categoria `voxphone_provisioning`, subcategoria `fusion_api_base_url` — ex.: `https://api.voxapi.com.br`.
-   - Categoria `voxphone_provisioning`, subcategoria `fusion_api_key` — a API key gerada no passo 1, **escopada a este domínio**.
+### Opção A — pelo botão "Gerar API key para este domínio" (recomendado)
 
-Sem essas duas configurações, a tela mostra um aviso e não tenta gerar código (nenhuma chamada é feita para o fusion-api).
+Requer o passo único de servidor abaixo ("Master key da plataforma"). Depois disso, qualquer `superadmin` pode, dentro do próprio app, com o domínio certo selecionado, clicar em **Gerar API key para este domínio** — a key é criada no fusion-api já com `role: supervisor` e `domain_uuid` desse domínio, e salva automaticamente na Domain Setting correta. Nenhuma cópia/cola manual.
+
+### Opção B — manual
+
+1. Crie no fusion-api uma API key com `domain_uuid` desse domínio e role `supervisor` (`POST /internal/api-keys`, requer platform master key).
+2. No FusionPBX, em **Advanced -> Domain Settings** (para o domínio específico, não no Default global): categoria `voxphone_provisioning`, subcategoria `fusion_api_key` — cole a key gerada.
+
+Sem a key configurada (por qualquer uma das duas opções), a tela mostra um aviso e não tenta gerar código.
+
+### Master key da plataforma (passo único de servidor, só necessário para a Opção A)
+
+O botão "Gerar API key" precisa da **platform master key** do fusion-api — a credencial mais poderosa do sistema (consegue mintar chaves para qualquer domínio). Ela **não** fica em nenhuma Setting do FusionPBX (Domain ou Default são visíveis/editáveis por admins de domínio — expor a master key ali daria a qualquer tenant o poder de gerar chaves para todos os outros). Em vez disso, fica só num arquivo local no servidor:
+
+```bash
+cp app/voxphone_provisioning/resources/config.example.php app/voxphone_provisioning/resources/config.php
+# edite resources/config.php e defina $voxphone_provisioning_master_key
+chmod 600 app/voxphone_provisioning/resources/config.php
+chown www-data:www-data app/voxphone_provisioning/resources/config.php   # ajuste o usuário do seu servidor web
+```
+
+Esse arquivo é `.gitignore`d — nunca vai parar num commit. Sem ele, o botão mostra um aviso claro em vez de tentar chamar o fusion-api.
 
 ## Por que nenhum estado é guardado localmente
 
@@ -49,6 +66,8 @@ O código de pareamento, o TTL, a marca de uso único e o device token de longa 
 
 ## Segurança
 
-- A `fusion_api_key` armazenada em Domain Settings dá acesso apenas a **emitir códigos de pareamento** para ramais do domínio — não é a mesma coisa que uma credencial capaz de ler senhas SIP diretamente (isso só acontece no resgate do código pelo próprio VoxPhone, via `/claim`).
+- A `fusion_api_key` armazenada em Domain Settings dá acesso apenas a **emitir códigos de pareamento** para ramais do domínio — não é a mesma coisa que uma credencial capaz de ler senhas SIP diretamente (isso só acontece no resgate do código pelo próprio VoxPhone, via `/claim`). Uma key por domínio, nunca compartilhada — se uma vazar, o estrago fica restrito àquele domínio.
 - O código de pareamento nunca é reexibido depois de gerado — se o suporte perder o código antes de repassar, deve gerar um novo.
 - Restrinja a permissão `voxphone_provisioning_pairing_token_add` a grupos de suporte/admin confiáveis — qualquer usuário com essa permissão pode gerar um código para qualquer ramal do domínio em que estiver logado.
+- A permissão `voxphone_provisioning_key_generate` (o botão "Gerar API key") é **restrita a `superadmin`** por padrão, separada de `pairing_token_add` de propósito — não estenda essa permissão a `admin`/suporte comum. Quem tem essa permissão consegue, indiretamente, mintar uma key `supervisor` para qualquer domínio em que estiver logado (mas não para outros domínios, nem ver/usar a master key diretamente).
+- A platform master key nunca deve ser colocada em nenhuma Setting do FusionPBX (Domain ou Default) — só no arquivo local `resources/config.php`, fora do banco de dados, nunca renderizado em nenhuma tela.
