@@ -15,8 +15,21 @@ O app não guarda nenhum estado próprio: ele apenas chama o endpoint `POST /v1/
 
 ## Instalação
 
+### Com o script (recomendado)
+
+No servidor FusionPBX, com este repositório clonado/copiado para lá:
+
+```bash
+sudo ./install.sh                        # assume /var/www/fusionpbx
+sudo ./install.sh /caminho/para/fusionpbx  # caminho customizado
+```
+
+O script copia os arquivos para `app/voxphone_provisioning/`, detecta o usuário do servidor web (`www-data`/`apache`/`nginx`/`daemon`) e ajusta dono/permissões. Ele **não** registra o app no FusionPBX nem configura nada — isso continua manual (passos 2 e 3 abaixo), porque a tela de Upgrade exige uma sessão de admin autenticada no navegador.
+
+### Manual
+
 1. Copie esta pasta para `app/voxphone_provisioning/` na instalação do FusionPBX.
-2. No FusionPBX, vá em **Advanced -> Upgrade** (ou rode o script de upgrade via CLI) para que o app seja registrado — isso cria o menu, a permissão `voxphone_provisioning_pairing_token_add` e os dois Default Settings da categoria `voxphone_provisioning`.
+2. No FusionPBX, vá em **Advanced -> Upgrade** para que o app seja registrado — isso cria o menu, a permissão `voxphone_provisioning_pairing_token_add` e os dois Default Settings da categoria `voxphone_provisioning`.
 3. Atribua a permissão `voxphone_provisioning_pairing_token_add` aos grupos que devem poder gerar códigos (por padrão: `admin`, `superadmin`).
 
 ## Configuração (por domínio)
