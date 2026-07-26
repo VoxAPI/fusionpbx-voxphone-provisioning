@@ -47,7 +47,9 @@ class voxphone_provisioning {
 	}
 
 	private function load_master_key() {
-		$config_file = __DIR__ . "/config.php";
+		//config.php lives in resources/, not resources/classes/. __DIR__ is the classes dir,
+		//so use dirname(__DIR__) to reach resources/config.php (the gitignored master key file).
+		$config_file = dirname(__DIR__) . "/config.php";
 		if (!file_exists($config_file)) {
 			return '';
 		}

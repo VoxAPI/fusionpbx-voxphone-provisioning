@@ -96,7 +96,11 @@
 				$existing = $database->select($sql, $parameters, 'column');
 				unset($parameters);
 
-				$settings->set('domain', $existing ?: '', 'voxphone_provisioning', 'fusion_api_key', $result['data']['api_key'], 'text', true);
+				//settings::set signature is (table_prefix, uuid, category, subcategory, $type, $value, $enabled).
+				//$type is the setting name (e.g. 'text'); $value holds the actual key. Keep this order --
+				//swapping them stores the key under domain_setting_name and 'text' under domain_setting_value,
+				//so settings::get() later returns 'text' as the API key and every pairing call fails with 403.
+				$settings->set('domain', $existing ?: '', 'voxphone_provisioning', 'fusion_api_key', 'text', $result['data']['api_key'], true);
 				$fusion_api_key = $result['data']['api_key'];
 				$is_configured = !empty($fusion_api_base_url) && !empty($fusion_api_key);
 				$key_generated = true;
