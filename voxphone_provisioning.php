@@ -108,6 +108,9 @@
 			elseif ($result['error'] === 'master_key_not_configured') {
 				$key_error = $text['message-master_key_not_configured'];
 			}
+			elseif ($result['error'] === 'master_base_url_not_configured') {
+				$key_error = $text['message-master_base_url_not_configured'];
+			}
 			else {
 				$key_error = $text['message-generic_error'];
 			}

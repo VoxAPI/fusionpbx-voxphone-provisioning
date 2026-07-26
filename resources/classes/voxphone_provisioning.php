@@ -30,36 +30,50 @@ class voxphone_provisioning {
 
 	//creates a fusion-api API key scoped to a single domain (role=supervisor), using the
 	//platform master key. Requires resources/config.php (gitignored) to define
-	//$voxphone_provisioning_master_key -- see resources/config.example.php.
+	//$voxphone_provisioning_master_key AND $voxphone_provisioning_master_base_url --
+	//see resources/config.example.php.
+	//
+	//SECURITY: the master key can mint an API key for ANY domain, so it must never be
+	//sent to a URL that a domain admin can control. The base URL for this call comes
+	//ONLY from the server-local config.php, never from the fusion_api_base_url domain
+	//setting (which is editable under Advanced -> Domain Settings and would otherwise
+	//let a tenant redirect -- and exfiltrate -- the platform master key). Fail-closed:
+	//if the local base URL is not set, refuse instead of falling back to the setting.
 	//returns ['success' => bool, 'http_code' => int, 'data' => array|null, 'error' => string|null]
 	public function issue_domain_api_key($domain_uuid, $label) {
-		if (empty($this->base_url)) {
-			return ['success' => false, 'http_code' => 0, 'data' => null, 'error' => 'not_configured'];
-		}
-
-		$master_key = $this->load_master_key();
-		if (empty($master_key)) {
+		$config = $this->load_master_config();
+		if (empty($config['master_key'])) {
 			return ['success' => false, 'http_code' => 0, 'data' => null, 'error' => 'master_key_not_configured'];
+		}
+		if (empty($config['base_url'])) {
+			return ['success' => false, 'http_code' => 0, 'data' => null, 'error' => 'master_base_url_not_configured'];
 		}
 
 		$body = ['label' => $label, 'role' => 'supervisor', 'domain_uuid' => $domain_uuid, 'enabled' => true];
-		return $this->post("/internal/api-keys", $body, $master_key, 'api_key');
+		return $this->post("/internal/api-keys", $body, $config['master_key'], 'api_key', $config['base_url']);
 	}
 
-	private function load_master_key() {
+	//loads the platform master key and its trusted (server-local) base URL from the
+	//gitignored resources/config.php. Both are required to mint a domain key.
+	private function load_master_config() {
 		//config.php lives in resources/, not resources/classes/. __DIR__ is the classes dir,
 		//so use dirname(__DIR__) to reach resources/config.php (the gitignored master key file).
 		$config_file = dirname(__DIR__) . "/config.php";
 		if (!file_exists($config_file)) {
-			return '';
+			return ['master_key' => '', 'base_url' => ''];
 		}
 		require $config_file;
-		return $voxphone_provisioning_master_key ?? '';
+		return [
+			'master_key' => $voxphone_provisioning_master_key ?? '',
+			'base_url'   => isset($voxphone_provisioning_master_base_url) ? rtrim($voxphone_provisioning_master_base_url, '/') : '',
+		];
 	}
 
 	//returns ['success' => bool, 'http_code' => int, 'data' => array|null, 'error' => string|null]
-	private function post($path, $body, $api_key, $expected_field) {
-		$url = $this->base_url . $path;
+	//$base_url overrides $this->base_url -- used to pin the master-key call to the
+	//trusted server-local endpoint (see issue_domain_api_key).
+	private function post($path, $body, $api_key, $expected_field, $base_url = null) {
+		$url = ($base_url ?? $this->base_url) . $path;
 		$payload = json_encode($body);
 
 		$headers = [
