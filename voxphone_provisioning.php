@@ -1,0 +1,158 @@
+<?php
+/*
+	VoxPhone Provisioning app for FusionPBX.
+	Lets support staff issue a one-time VoxPhone pairing code for an extension,
+	via the VoxAPI fusion-api provisioning contract (POST /v1/provisioning/pairing-token).
+*/
+
+//includes files
+	require_once dirname(__DIR__, 2) . "/resources/require.php";
+	require_once "resources/check_auth.php";
+	require_once "resources/classes/voxphone_provisioning.php";
+
+//check permissions
+	if (!permission_exists('voxphone_provisioning_pairing_token_add')) {
+		echo "access denied";
+		exit;
+	}
+
+//define global variable(s)
+	global $database;
+
+//get the domain and user UUIDs
+	$domain_uuid = $_SESSION['domain_uuid'] ?? '';
+	$user_uuid = $_SESSION['user_uuid'] ?? '';
+
+//add multi-lingual support
+	$language = new text;
+	$text = $language->get();
+
+//initialize the settings object
+	$settings = new settings(['database' => $database, 'domain_uuid' => $domain_uuid, 'user_uuid' => $user_uuid]);
+	$fusion_api_base_url = $settings->get('voxphone_provisioning', 'fusion_api_base_url', '');
+	$fusion_api_key = $settings->get('voxphone_provisioning', 'fusion_api_key', '');
+	$is_configured = !empty($fusion_api_base_url) && !empty($fusion_api_key);
+
+//validate the token and handle the "generate code" action
+	$pairing_result = null;
+	$pairing_error = null;
+	if ($_SERVER['REQUEST_METHOD'] == 'POST' && !empty($_POST['extension_uuid'])) {
+		$token = new token;
+		if (!$token->validate($_SERVER['PHP_SELF'])) {
+			message::add($text['message-invalid_token'] ?? 'Invalid token', 'negative');
+		}
+		elseif (!$is_configured) {
+			$pairing_error = $text['message-not_configured'];
+		}
+		else {
+			$extension_uuid = $_POST['extension_uuid'];
+
+			//make sure the extension belongs to this domain before calling out
+			$sql = "select extension, effective_caller_id_name from v_extensions ";
+			$sql .= "where extension_uuid = :extension_uuid and domain_uuid = :domain_uuid ";
+			$parameters['extension_uuid'] = $extension_uuid;
+			$parameters['domain_uuid'] = $domain_uuid;
+			$row = $database->select($sql, $parameters, 'row');
+			unset($parameters);
+
+			if (empty($row)) {
+				$pairing_error = $text['message-generic_error'];
+			}
+			else {
+				$client = new voxphone_provisioning(['fusion_api_base_url' => $fusion_api_base_url, 'fusion_api_key' => $fusion_api_key]);
+				$result = $client->issue_pairing_token($extension_uuid);
+				if ($result['success']) {
+					$pairing_result = $result['data'];
+					$pairing_result['extension'] = $row['extension'];
+				}
+				else {
+					$pairing_error = $text['message-generic_error'];
+				}
+			}
+		}
+	}
+
+//get the search term
+	$search = trim($_GET['search'] ?? '');
+
+//get the extensions in this domain
+	$sql = "select extension_uuid, extension, effective_caller_id_name from v_extensions ";
+	$sql .= "where domain_uuid = :domain_uuid ";
+	$parameters['domain_uuid'] = $domain_uuid;
+	if ($search !== '') {
+		$sql .= "and (extension like :search or effective_caller_id_name like :search) ";
+		$parameters['search'] = '%' . $search . '%';
+	}
+	$sql .= "order by extension::int asc ";
+	$extensions = $database->select($sql, $parameters, 'all');
+	unset($parameters);
+
+//create the token used by the "generate code" forms below
+	$object = new token;
+	$list_token = $object->create($_SERVER['PHP_SELF']);
+
+//include the header
+	$document['title'] = $text['title-voxphone_provisioning'];
+	require_once "resources/header.php";
+
+	echo "<div class='action_bar' id='action_bar'>\n";
+	echo "	<div class='heading'><b>".$text['title-voxphone_provisioning']."</b></div>\n";
+	echo "	<div class='actions'>\n";
+	echo "		<form id='form_search' class='inline' method='get'>\n";
+	echo "		<input type='text' class='txt list-search' name='search' id='search' value=\"".escape($search)."\" placeholder=\"".$text['label-extension']."\">";
+	echo button::create(['label' => $text['button-search'], 'icon' => $settings->get('theme', 'button_icon_search'), 'type' => 'submit', 'id' => 'btn_search']);
+	echo "		</form>\n";
+	echo "	</div>\n";
+	echo "	<div style='clear: both;'></div>\n";
+	echo "</div>\n";
+
+	echo "<p>" . $text['description-voxphone_provisioning'] . "</p>\n";
+
+	if (!$is_configured) {
+		echo "<div class='card' style='padding: 15px;'>" . $text['message-not_configured'] . "</div>\n";
+	}
+
+	if ($pairing_error !== null) {
+		echo "<div class='card' style='padding: 15px; border-left: 4px solid #c0392b;'>" . escape($pairing_error) . "</div>\n";
+	}
+
+	if ($pairing_result !== null) {
+		echo "<div class='card' style='padding: 15px; border-left: 4px solid #27ae60;'>\n";
+		echo "	<div>" . $text['label-extension'] . ": <b>" . escape($pairing_result['extension']) . "</b></div>\n";
+		echo "	<div style='font-size: 28px; letter-spacing: 2px; margin: 10px 0;'><b>" . escape($pairing_result['code']) . "</b></div>\n";
+		echo "	<div>" . $text['label-expires_in'] . ": " . intdiv((int)$pairing_result['expires_in'], 60) . " " . $text['label-minutes'] . "</div>\n";
+		echo "	<div style='margin-top: 10px;'>" . $text['message-code_instructions'] . "</div>\n";
+		echo "</div>\n";
+	}
+
+	echo "<div class='card'>\n";
+	echo "<table class='list'>\n";
+	echo "<tr class='list-header'>\n";
+	echo "	<th>" . $text['label-extension'] . "</th>\n";
+	echo "	<th>" . $text['label-name'] . "</th>\n";
+	echo "	<th class='center'>" . $text['label-action'] . "</th>\n";
+	echo "</tr>\n";
+
+	if (!empty($extensions)) {
+		foreach ($extensions as $row) {
+			echo "<tr class='list-row'>\n";
+			echo "	<td>" . escape($row['extension']) . "</td>\n";
+			echo "	<td>" . escape($row['effective_caller_id_name'] ?? '') . "</td>\n";
+			echo "	<td class='center'>\n";
+			echo "		<form method='post' class='inline'>\n";
+			echo "			<input type='hidden' name='extension_uuid' value='" . escape($row['extension_uuid']) . "'>\n";
+			echo "			<input type='hidden' name='" . $list_token['name'] . "' value='" . $list_token['hash'] . "'>\n";
+			echo button::create(['type' => 'submit', 'label' => $text['button-generate_code'], 'icon' => $settings->get('theme', 'button_icon_add')]);
+			echo "		</form>\n";
+			echo "	</td>\n";
+			echo "</tr>\n";
+		}
+	}
+
+	echo "</table>\n";
+	echo "</div>\n";
+
+//include the footer
+	require_once "resources/footer.php";
+
+?>
