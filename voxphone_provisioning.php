@@ -96,11 +96,19 @@
 				$existing = $database->select($sql, $parameters, 'column');
 				unset($parameters);
 
+				//Persist the domain-scoped key with a DOMAIN-ONLY settings object. The page's
+				//$settings carries user_uuid (needed for user-scoped reads like theme), but
+				//settings::set() copies user_uuid into the record it writes -- and the
+				//domain_settings table has no user_uuid column, so database::save() silently
+				//no-ops and the key is never stored. Build a settings instance scoped to the
+				//domain only for this write.
+				//
 				//settings::set signature is (table_prefix, uuid, category, subcategory, $type, $value, $enabled).
 				//$type is the setting name (e.g. 'text'); $value holds the actual key. Keep this order --
 				//swapping them stores the key under domain_setting_name and 'text' under domain_setting_value,
 				//so settings::get() later returns 'text' as the API key and every pairing call fails with 403.
-				$settings->set('domain', $existing ?: '', 'voxphone_provisioning', 'fusion_api_key', 'text', $result['data']['api_key'], true);
+				$domain_settings = new settings(['database' => $database, 'domain_uuid' => $domain_uuid]);
+				$domain_settings->set('domain', $existing ?: '', 'voxphone_provisioning', 'fusion_api_key', 'text', $result['data']['api_key'], true);
 				$fusion_api_key = $result['data']['api_key'];
 				$is_configured = !empty($fusion_api_base_url) && !empty($fusion_api_key);
 				$key_generated = true;
