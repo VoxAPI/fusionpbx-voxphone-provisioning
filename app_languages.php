@@ -54,4 +54,7 @@ $text['message-key_generated']['pt-br'] = "API key gerada e salva para este dom�
 $text['message-master_key_not_configured']['en-us'] = "The platform master key is not set up on this server (resources/config.php). Ask whoever administers this FusionPBX server to configure it — see README.md.";
 $text['message-master_key_not_configured']['pt-br'] = "A master key da plataforma não está configurada neste servidor (resources/config.php). Peça a quem administra este FusionPBX para configurá-la — ver README.md.";
 
+$text['message-master_base_url_not_configured']['en-us'] = "The fusion-api base URL for the master-key call is not set on this server (resources/config.php: \$voxphone_provisioning_master_base_url). Ask whoever administers this FusionPBX server to configure it — see README.md.";
+$text['message-master_base_url_not_configured']['pt-br'] = "A base URL do fusion-api para a chamada com a master key não está configurada neste servidor (resources/config.php: \$voxphone_provisioning_master_base_url). Peça a quem administra este FusionPBX para configurá-la — ver README.md.";
+
 ?>
