@@ -53,12 +53,21 @@ O botão "Gerar API key" precisa da **platform master key** do fusion-api — a 
 
 ```bash
 cp app/voxphone_provisioning/resources/config.example.php app/voxphone_provisioning/resources/config.php
-# edite resources/config.php e defina $voxphone_provisioning_master_key
+# edite resources/config.php e defina AMBOS:
+#   $voxphone_provisioning_master_key       = a platform master key do fusion-api
+#   $voxphone_provisioning_master_base_url  = a base URL do fusion-api para a chamada da master key
 chmod 600 app/voxphone_provisioning/resources/config.php
 chown www-data:www-data app/voxphone_provisioning/resources/config.php   # ajuste o usuário do seu servidor web
 ```
 
-Esse arquivo é `.gitignore`d — nunca vai parar num commit. Sem ele, o botão mostra um aviso claro em vez de tentar chamar o fusion-api.
+Esse arquivo é `.gitignore`d — nunca vai parar num commit. Sem ele (ou faltando qualquer uma das duas variáveis), o botão mostra um aviso claro em vez de tentar chamar o fusion-api.
+
+**`$voxphone_provisioning_master_base_url` é obrigatória e proposital:** a chamada que usa a master key (`POST /internal/api-keys`) vai **exclusivamente** para essa URL local, **nunca** para o `fusion_api_base_url` da Domain Setting (que um admin de domínio pode editar e apontar para o próprio host para roubar a master key). Comportamento *fail-closed*: se ela estiver em branco, a geração de key é recusada em vez de cair no setting editável. Defina-a com um endpoint confiável, controlado por quem administra o servidor:
+
+- **Produção:** a URL pública confiável do fusion-api, ex.: `$voxphone_provisioning_master_base_url = 'https://api.voxapi.com.br';`
+- **Dev / API no mesmo host:** o endereço local, ex.: `$voxphone_provisioning_master_base_url = 'http://127.0.0.1:8000';`
+
+Sem barra no final. (O `fusion_api_base_url` da Domain Setting continua valendo só para as chamadas com a *tenant key*, como a emissão de códigos de pareamento.)
 
 ## Por que nenhum estado é guardado localmente
 
@@ -71,3 +80,4 @@ O código de pareamento, o TTL, a marca de uso único e o device token de longa 
 - Restrinja a permissão `voxphone_provisioning_pairing_token_add` a grupos de suporte/admin confiáveis — qualquer usuário com essa permissão pode gerar um código para qualquer ramal do domínio em que estiver logado.
 - A permissão `voxphone_provisioning_key_generate` (o botão "Gerar API key") é **restrita a `superadmin`** por padrão, separada de `pairing_token_add` de propósito — não estenda essa permissão a `admin`/suporte comum. Quem tem essa permissão consegue, indiretamente, mintar uma key `supervisor` para qualquer domínio em que estiver logado (mas não para outros domínios, nem ver/usar a master key diretamente).
 - A platform master key nunca deve ser colocada em nenhuma Setting do FusionPBX (Domain ou Default) — só no arquivo local `resources/config.php`, fora do banco de dados, nunca renderizado em nenhuma tela.
+- O **destino** da master key também é blindado: a chamada `POST /internal/api-keys` usa apenas `$voxphone_provisioning_master_base_url` (do `config.php` local), nunca o `fusion_api_base_url` da Domain Setting. Como esse setting é editável por admin de domínio, usá-lo permitiria redirecionar — e exfiltrar — a master key. É *fail-closed*: sem a base URL local configurada, a geração de key é recusada em vez de cair no setting.
