@@ -33,6 +33,18 @@
 	$fusion_api_key = $settings->get('voxphone_provisioning', 'fusion_api_key', '');
 	$is_configured = !empty($fusion_api_base_url) && !empty($fusion_api_key);
 
+//pairing code expiration options (seconds => label), shared by the POST handler
+//(allowlist validation) and the dropdown rendered next to each extension. Must
+//match ALLOWED_PAIRING_TTL_SECONDS in the fusion-api.
+	$voxphone_ttl_options = [
+		3600  => $text['option-ttl_1h'],
+		21600 => $text['option-ttl_6h'],
+		43200 => $text['option-ttl_12h'],
+		86400 => $text['option-ttl_24h'],
+	];
+	$voxphone_ttl_allowed = array_keys($voxphone_ttl_options);
+	$voxphone_ttl_default = 3600;
+
 //validate the token and handle the "generate code" action
 	$pairing_result = null;
 	$pairing_error = null;
@@ -59,8 +71,11 @@
 				$pairing_error = $text['message-generic_error'];
 			}
 			else {
+				//validate the chosen expiration against the allowlist; fall back to 1h
+				$ttl_seconds = in_array((int)($_POST['ttl_seconds'] ?? 0), $voxphone_ttl_allowed, true)
+					? (int)$_POST['ttl_seconds'] : 3600;
 				$client = new voxphone_provisioning(['fusion_api_base_url' => $fusion_api_base_url, 'fusion_api_key' => $fusion_api_key]);
-				$result = $client->issue_pairing_token($extension_uuid);
+				$result = $client->issue_pairing_token($extension_uuid, $ttl_seconds);
 				if ($result['success']) {
 					$pairing_result = $result['data'];
 					$pairing_result['extension'] = $row['extension'];
@@ -187,7 +202,11 @@
 		echo "<div class='card' style='padding: 15px; border-left: 4px solid #27ae60;'>\n";
 		echo "	<div>" . $text['label-extension'] . ": <b>" . escape($pairing_result['extension']) . "</b></div>\n";
 		echo "	<div style='font-size: 28px; letter-spacing: 2px; margin: 10px 0;'><b>" . escape($pairing_result['code']) . "</b></div>\n";
-		echo "	<div>" . $text['label-expires_in'] . ": " . intdiv((int)$pairing_result['expires_in'], 60) . " " . $text['label-minutes'] . "</div>\n";
+		$expires_secs = (int)$pairing_result['expires_in'];
+		$expires_human = ($expires_secs % 3600 === 0)
+			? intdiv($expires_secs, 3600) . " " . $text['label-hours']
+			: intdiv($expires_secs, 60) . " " . $text['label-minutes'];
+		echo "	<div>" . $text['label-expires_in'] . ": " . $expires_human . "</div>\n";
 		echo "	<div style='margin-top: 10px;'>" . $text['message-code_instructions'] . "</div>\n";
 		echo "</div>\n";
 	}
@@ -209,6 +228,13 @@
 			echo "		<form method='post' class='inline'>\n";
 			echo "			<input type='hidden' name='extension_uuid' value='" . escape($row['extension_uuid']) . "'>\n";
 			echo "			<input type='hidden' name='" . $list_token['name'] . "' value='" . $list_token['hash'] . "'>\n";
+			echo "			<span style='margin-right: 6px;'>" . $text['label-expiration'] . ":</span>\n";
+			echo "			<select name='ttl_seconds' class='formfld' style='width: auto; margin-right: 6px;'>\n";
+			foreach ($voxphone_ttl_options as $ttl_secs => $ttl_label) {
+				$selected = ($ttl_secs === $voxphone_ttl_default) ? " selected" : "";
+				echo "				<option value='" . $ttl_secs . "'" . $selected . ">" . escape($ttl_label) . "</option>\n";
+			}
+			echo "			</select>\n";
 			echo button::create(['type' => 'submit', 'label' => $text['button-generate_code'], 'icon' => $settings->get('theme', 'button_icon_add')]);
 			echo "		</form>\n";
 			echo "	</td>\n";

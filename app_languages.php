@@ -33,6 +33,21 @@ $text['label-expires_in']['pt-br'] = "Expira em";
 $text['label-minutes']['en-us'] = "minutes";
 $text['label-minutes']['pt-br'] = "minutos";
 
+$text['label-hours']['en-us'] = "hours";
+$text['label-hours']['pt-br'] = "horas";
+
+$text['label-expiration']['en-us'] = "Expiration";
+$text['label-expiration']['pt-br'] = "Expiração";
+
+$text['option-ttl_1h']['en-us'] = "1 hour";
+$text['option-ttl_1h']['pt-br'] = "1 hora";
+$text['option-ttl_6h']['en-us'] = "6 hours";
+$text['option-ttl_6h']['pt-br'] = "6 horas";
+$text['option-ttl_12h']['en-us'] = "12 hours";
+$text['option-ttl_12h']['pt-br'] = "12 horas";
+$text['option-ttl_24h']['en-us'] = "24 hours";
+$text['option-ttl_24h']['pt-br'] = "24 horas";
+
 $text['message-code_instructions']['en-us'] = "Give this code to the customer. In VoxPhone, they enter it under \"Pair with code\". The code can only be used once and expires soon — if it's not used in time, generate a new one.";
 $text['message-code_instructions']['pt-br'] = "Repasse este código ao cliente. No VoxPhone, ele deve digitá-lo em \"Parear com código\". O código só pode ser usado uma vez e expira em breve — se não for usado a tempo, gere um novo.";
 

@@ -20,12 +20,18 @@ class voxphone_provisioning {
 		return !empty($this->base_url) && !empty($this->api_key);
 	}
 
+	//$ttl_seconds (opcional): validade do código em segundos. Deve ser um dos valores
+	//aceitos pela API (3600/21600/43200/86400); quando null, a API usa o default dela.
 	//returns ['success' => bool, 'http_code' => int, 'data' => array|null, 'error' => string|null]
-	public function issue_pairing_token($extension_uuid) {
+	public function issue_pairing_token($extension_uuid, $ttl_seconds = null) {
 		if (!$this->is_configured()) {
 			return ['success' => false, 'http_code' => 0, 'data' => null, 'error' => 'not_configured'];
 		}
-		return $this->post("/v1/provisioning/pairing-token", ['extension_uuid' => $extension_uuid], $this->api_key, 'code');
+		$body = ['extension_uuid' => $extension_uuid];
+		if ($ttl_seconds !== null) {
+			$body['ttl_seconds'] = (int) $ttl_seconds;
+		}
+		return $this->post("/v1/provisioning/pairing-token", $body, $this->api_key, 'code');
 	}
 
 	//creates a fusion-api API key scoped to a single domain (role=supervisor), using the

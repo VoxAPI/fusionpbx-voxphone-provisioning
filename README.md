@@ -6,8 +6,8 @@ O app não guarda nenhum estado próprio: ele apenas chama o endpoint `POST /v1/
 
 ## Fluxo
 
-1. Suporte abre **Provisionar VoxPhone** no menu do FusionPBX, busca o ramal do cliente e clica em **Gerar código**.
-2. O app chama o fusion-api com a `X-API-Key` do domínio (tenant) e recebe um código curto (`XX-YY-ZZ-AA`), válido por 15 minutos, uso único.
+1. Suporte abre **Provisionar VoxPhone** no menu do FusionPBX, busca o ramal do cliente, escolhe a **validade do código** (1h, 6h, 12h ou 24h) no seletor ao lado do ramal e clica em **Gerar código**.
+2. O app chama o fusion-api com a `X-API-Key` do domínio (tenant) e recebe um código curto (`XX-YY-ZZ-AA`), válido pelo tempo escolhido, uso único.
 3. Suporte repassa o código ao cliente (telefone, chat, e-mail).
 4. Cliente abre o VoxPhone, digita o código uma única vez em "Parear com código" — o app busca a conta SIP automaticamente, sem digitar domínio/servidor/senha.
 
